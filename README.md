@@ -24,6 +24,16 @@ Trang báo cáo đã ghim: https://claude.ai/artifact/2MYtNth2GxHfETa3hcsSHX
   - Không có trong danh sách → Ngoài DS nhân viên
 - **Trễ**: hôm nay > ngày nhận + 3 ngày.
 
+## Xuất Excel tổng quan T1–T12
+
+`python xuat_excel.py <file TransportVoucher.xlsx> [ket_qua.xlsx]` tạo file Excel gồm 4 sheet:
+
+- **Tổng quan**: số bill treo và trễ theo tháng, tách NB / TD / AK.
+- **Bill NB - Nội bộ** và **Bill TD - KD Ngoài**: trạng thái bill theo tháng, kèm bảng theo bộ phận đang giữ.
+- **Data**: chi tiết từng bill.
+
+Các số ở 3 sheet đầu là công thức COUNTIFS lấy từ sheet Data. Trên trang web cũng có nút **Xuất Excel** cho ra cùng bố cục (dạng giá trị, không có công thức).
+
 ## Trang báo cáo
 
 - `trang/index.html`: mã nguồn trang báo cáo, đã nhúng logo và danh sách nhân viên.

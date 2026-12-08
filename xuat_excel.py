@@ -1,7 +1,8 @@
 """Xuất file Excel tổng quan bill đang giữ T1-T12 (Tổng quan, Bill NB, Bill TD, Data).
 Cách dùng: python xuat_excel.py <file TransportVoucher.xlsx> [file_ket_qua.xlsx]
 """
-import json,re,datetime,collections
+import json,re,datetime,collections,sys,os
+HERE=os.path.dirname(os.path.abspath(__file__))
 from openpyxl import Workbook
 from openpyxl.styles import Font,PatternFill,Alignment,Border,Side
 from openpyxl.utils import get_column_letter as L
@@ -20,9 +21,7 @@ rows=[]
 def add(bill,st,uid,dt,src):
     rows.append(dict(bill=bill,st=st,uid=uid,dt=dt,src=src))
 import openpyxl
-import sys,os
 SRC=sys.argv[1]
-HERE=os.path.dirname(os.path.abspath(__file__))
 seen=set()
 for i,r in enumerate(openpyxl.load_workbook(SRC,read_only=True).active.iter_rows(values_only=True)):
     if i==0 or not r[0] or r[0] in seen: continue
