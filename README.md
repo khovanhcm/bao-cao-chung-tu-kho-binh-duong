@@ -24,6 +24,11 @@ Trang báo cáo đã ghim: https://claude.ai/artifact/2MYtNth2GxHfETa3hcsSHX
   - Không có trong danh sách → Ngoài DS nhân viên
 - **Trễ**: hôm nay > ngày nhận + 3 ngày.
 
+## Trang báo cáo
+
+- `trang/index.html`: mã nguồn trang báo cáo, đã nhúng logo và danh sách nhân viên.
+- `trang/nhan_vien.json`: danh sách nhân viên đã dùng để map bộ phận, lấy từ sheet "2.DATA NHÂN VIÊN".
+
 ## Lưu ý
 
 - Phiên đăng nhập logistic hết hạn thì bước 1 trả về `ok:false`. Khi đó cần đăng nhập lại trong trình duyệt của app Claude.
