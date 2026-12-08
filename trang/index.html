@@ -60,7 +60,7 @@ pre,.scroll{overflow-x:auto}.num{text-align:right;font-variant-numeric:tabular-n
 .bar .r{background:var(--red)}.bar .g{background:var(--blue)}
 .lg{display:flex;gap:14px;font-size:13px;color:var(--mut);margin-top:8px;flex-wrap:wrap}.lg span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;background:var(--c)}
 .sum{width:100%;border-collapse:collapse;font-size:15px}.sum th{text-align:left;color:var(--mut);font-weight:600;border-bottom:2px solid var(--line);padding:8px 6px;white-space:nowrap}.sum td{border-bottom:1px solid var(--line);padding:9px 6px}.sum tfoot td{font-weight:700;border-top:2px solid var(--line)}.sum .late{color:var(--red);font-weight:700}
-.mx td,.mx th{font-size:13px}
+.mx td,.mx th{font-size:13px}.mx td.hm{border-left:2px solid var(--card)}
 .sum th.num,.dt th.num{text-align:right}
 .rowclick{cursor:pointer}.rowclick:hover{background:light-dark(#f1f3fb,#1b2356)}
 </style>
@@ -88,7 +88,7 @@ pre,.scroll{overflow-x:auto}.num{text-align:right;font-variant-numeric:tabular-n
 
 <section class="band" style="padding-top:0"><div class="wrap" style="display:grid;gap:16px">
  <div class="card"><h2>Bộ phận × tình trạng bill <span class="mut" style="font-weight:400">(trễ / treo)</span></h2><div class="scroll"><table class="sum mx" id="mxT"></table></div></div>
- <div class="card"><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:space-between;margin-bottom:8px"><h2 style="margin:0">Trạng thái bill theo tháng <span class="mut" style="font-weight:400">(trễ / treo, theo tháng nhận)</span></h2><select id="moDep" aria-label="Bộ phận cho bảng theo tháng"><option value="">Tất cả bộ phận</option></select></div><div class="scroll"><table class="sum mx" id="moT"></table></div></div>
+ <div class="card"><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:space-between;margin-bottom:8px"><div><h2 style="margin:0">Trạng thái bill theo tháng <span class="mut" style="font-weight:400">(trễ / treo, theo tháng nhận)</span></h2><div class="legend" style="margin:6px 0 0"><span><i style="--c:var(--red)"></i>Ô đỏ: hơn nửa số bill đã trễ</span><span><i style="--c:var(--blue)"></i>Ô xanh: phần lớn còn trong hạn</span><span>Màu càng đậm, càng nhiều bill</span></div></div><select id="moDep" aria-label="Bộ phận cho bảng theo tháng"><option value="">Tất cả bộ phận</option></select></div><div class="scroll"><table class="sum mx" id="moT"></table></div></div>
  <div class="card"><h2>Người giữ nhiều bill trễ nhất</h2><div class="scroll"><table class="stack" style="width:100%;border-collapse:collapse;font-size:14px" id="topT"></table></div></div>
 </div></section>
 
@@ -203,13 +203,15 @@ function enrich(){
  renderAll()}
 
 function drawMonth(){
- const fd=$("moDep").value,gt=$("gTy").value,src=rows.filter(r=>(!fd||r.dep===fd)&&(!gt||r.ty===gt));
+ const fd=$("moDep").value,gt=$("gTy").value,gm=$("gMo").value,src=rows.filter(r=>(!fd||r.dep===fd)&&(!gt||r.ty===gt)&&(!gm||r.mo===gm));
  if(!src.length){$("moT").innerHTML='<tbody><tr><td class="mut">Chưa có dữ liệu.</td></tr></tbody>';return}
  const sts=[...new Set(src.map(r=>r.status))].map(s=>({s,n:src.filter(r=>r.status===s).length})).sort((a,b)=>b.n-a.n).map(x=>x.s);
  const mos=[...new Set(src.map(r=>r.mo))].sort().reverse();
- const cell=(a,m,s)=>{const l=a.filter(r=>r.late).length;return `<td class="num rowclick" data-mo="${esc(m)}" data-st="${esc(s)}" data-dep="${esc(fd)}" data-any="1">${a.length?`<span class="late">${fmt(l)}</span> / ${fmt(a.length)}`:"–"}</td>`};
+ let hmx=1;for(const m of mos)for(const s of sts){const k=src.filter(r=>r.mo===m&&r.status===s).length;if(k>hmx)hmx=k}
+ const cell=(a,m,s,heat)=>{const l=a.filter(r=>r.late).length,n=a.length;let bg="";if(heat&&n){const p=Math.round(12+70*Math.sqrt(n/hmx));bg=`background:color-mix(in srgb,${l/n>.5?"var(--red)":"var(--blue)"} ${p}%,transparent);`}
+  const strong=heat&&n&&Math.sqrt(n/hmx)>.55;return `<td class="num rowclick hm" style="${bg}${strong?"color:#fff;":""}" data-mo="${esc(m)}" data-st="${esc(s)}" data-dep="${esc(fd)}" data-any="1" title="${esc(moLabel(m||""))} · ${esc(s||"Tất cả trạng thái")}: ${fmt(n)} bill, trễ ${fmt(l)}">${n?`<span class="${strong?"":"late"}" style="${strong?"font-weight:700":""}">${fmt(l)}</span> / ${fmt(n)}`:"–"}</td>`};
  $("moT").innerHTML=`<thead><tr><th>Tháng nhận</th>${sts.map(s=>`<th class="num" style="white-space:normal;min-width:90px">${esc(s)}</th>`).join("")}<th class="num">Tổng</th></tr></thead><tbody>`+
-  mos.map(m=>{const a=src.filter(r=>r.mo===m);return `<tr><td><b>${esc(moLabel(m))}</b></td>${sts.map(s=>cell(a.filter(r=>r.status===s),m,s)).join("")}${cell(a,m,"")}</tr>`}).join("")+
+  mos.map(m=>{const a=src.filter(r=>r.mo===m);return `<tr><td style="white-space:nowrap"><b>${esc(moLabel(m))}</b></td>${sts.map(s=>cell(a.filter(r=>r.status===s),m,s,1)).join("")}${cell(a,m,"")}</tr>`}).join("")+
   `</tbody><tfoot><tr><td>Tổng</td>${sts.map(s=>cell(src.filter(r=>r.status===s),"",s)).join("")}${cell(src,"","")}</tr></tfoot>`}
 $("moDep").addEventListener("input",drawMonth);
 
