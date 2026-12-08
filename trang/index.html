@@ -62,6 +62,7 @@ pre,.scroll{overflow-x:auto}.num{text-align:right;font-variant-numeric:tabular-n
 
 <section class="band" style="padding-top:0"><div class="wrap" style="display:grid;gap:16px">
  <div class="card"><h2>Bộ phận × tình trạng bill <span class="mut" style="font-weight:400">(trễ / treo)</span></h2><div class="scroll"><table class="sum mx" id="mxT"></table></div></div>
+ <div class="card"><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:space-between;margin-bottom:8px"><h2 style="margin:0">Trạng thái bill theo tháng <span class="mut" style="font-weight:400">(trễ / treo, theo tháng nhận)</span></h2><select id="moDep" aria-label="Bộ phận cho bảng theo tháng"><option value="">Tất cả bộ phận</option></select></div><div class="scroll"><table class="sum mx" id="moT"></table></div></div>
  <div class="card"><h2>Người giữ nhiều bill trễ nhất</h2><div class="scroll"><table class="stack" style="width:100%;border-collapse:collapse;font-size:14px" id="topT"></table></div></div>
 </div></section>
 
@@ -78,6 +79,7 @@ table.dt{width:100%;border-collapse:collapse;font-size:14px}.dt th{text-align:le
   <input id="q" type="search" placeholder="Tìm mã bill, người giữ, tình trạng…" aria-label="Tìm kiếm">
   <select id="fDep" aria-label="Bộ phận"><option value="">Tất cả bộ phận</option></select>
   <select id="fSt" aria-label="Tình trạng"><option value="">Tất cả tình trạng</option></select>
+  <select id="fMo" aria-label="Tháng"><option value="">Tất cả tháng</option></select>
   <select id="fLate" aria-label="Trạng thái"><option value="">Trễ + trong hạn</option><option value="1" selected>Chỉ bill trễ</option><option value="0">Chỉ trong hạn</option></select>
   <button id="copyBtn">Copy sang Excel</button>
  </div>
@@ -133,7 +135,8 @@ const pad=n=>String(n).padStart(2,"0");
 const today0=()=>{const d=new Date();d.setHours(0,0,0,0);return d};
 let db=null,raw=[],meta=null,rows=[],page=0;
 
-DEPS.forEach(d=>$("fDep").insertAdjacentHTML("beforeend",`<option>${esc(d)}</option>`));
+DEPS.forEach(d=>{$("fDep").insertAdjacentHTML("beforeend",`<option>${esc(d)}</option>`);$("moDep").insertAdjacentHTML("beforeend",`<option>${esc(d)}</option>`)});
+const moLabel=m=>m?`Tháng ${m.slice(5,7)}/${m.slice(0,4)}`:"Không rõ ngày";
 
 function parseDate(v){
  if(v==null||v==="")return null;
@@ -157,11 +160,24 @@ function enrich(){
   const x=EXTRA[uid];const dep=OFF[uid]?"Nhân viên đã OFF":x?x[1]:e?(GROUP[EMP.d[e[2]]]||"Khác"):"Ngoài DS nhân viên";
   const name=e?e[0]:x?x[0]:OFF[uid]?OFF[uid]:String(holder||"").replace(/^\s*\d+\s*[-–:]?\s*/,"");
   let days=null;if(d){const d0=new Date(d);d0.setHours(0,0,0,0);days=Math.round((t0-d0)/864e5)}
-  rows.push({bill,status,uid,name,dep,depFull:e?EMP.d[e[2]]:"",recv,src:src||"",days,late:days!=null&&days>LATE_N});
+  rows.push({bill,status,uid,name,dep,depFull:e?EMP.d[e[2]]:"",recv,mo:String(recv||"").slice(0,7),src:src||"",days,late:days!=null&&days>LATE_N});
  }
  const sts=[...new Set(rows.map(r=>r.status))].sort();const cur=$("fSt").value;
  $("fSt").innerHTML='<option value="">Tất cả tình trạng</option>'+sts.map(s=>`<option>${esc(s)}</option>`).join("");$("fSt").value=sts.includes(cur)?cur:"";
+ const mos=[...new Set(rows.map(r=>r.mo))].sort().reverse();const cm=$("fMo").value;
+ $("fMo").innerHTML='<option value="">Tất cả tháng</option>'+mos.map(m=>`<option value="${esc(m)}">${esc(moLabel(m))}</option>`).join("");$("fMo").value=mos.includes(cm)?cm:"";
  renderAll()}
+
+function drawMonth(){
+ const fd=$("moDep").value,src=rows.filter(r=>!fd||r.dep===fd);
+ if(!src.length){$("moT").innerHTML='<tbody><tr><td class="mut">Chưa có dữ liệu.</td></tr></tbody>';return}
+ const sts=[...new Set(src.map(r=>r.status))].map(s=>({s,n:src.filter(r=>r.status===s).length})).sort((a,b)=>b.n-a.n).map(x=>x.s);
+ const mos=[...new Set(src.map(r=>r.mo))].sort().reverse();
+ const cell=(a,m,s)=>{const l=a.filter(r=>r.late).length;return `<td class="num rowclick" data-mo="${esc(m)}" data-st="${esc(s)}" data-dep="${esc(fd)}" data-any="1">${a.length?`<span class="late">${fmt(l)}</span> / ${fmt(a.length)}`:"–"}</td>`};
+ $("moT").innerHTML=`<thead><tr><th>Tháng nhận</th>${sts.map(s=>`<th class="num" style="white-space:normal;min-width:90px">${esc(s)}</th>`).join("")}<th class="num">Tổng</th></tr></thead><tbody>`+
+  mos.map(m=>{const a=src.filter(r=>r.mo===m);return `<tr><td><b>${esc(moLabel(m))}</b></td>${sts.map(s=>cell(a.filter(r=>r.status===s),m,s)).join("")}${cell(a,m,"")}</tr>`}).join("")+
+  `</tbody><tfoot><tr><td>Tổng</td>${sts.map(s=>cell(src.filter(r=>r.status===s),"",s)).join("")}${cell(src,"","")}</tr></tfoot>`}
+$("moDep").addEventListener("input",drawMonth);
 
 function renderAll(){
  const n=rows.length,late=rows.filter(r=>r.late),L=late.length,pct=n?Math.round(L/n*1000)/10:0;
@@ -180,7 +196,7 @@ function renderAll(){
  const tp={};late.forEach(r=>{const key=r.uid||r.name;(tp[key]??={uid:r.uid,name:r.name,dep:r.dep,n:0,max:0}).n++;tp[key].max=Math.max(tp[key].max,r.days)});
  const top=Object.values(tp).sort((a,b)=>b.n-a.n||b.max-a.max).slice(0,10);
  $("topT").innerHTML=`<thead><tr><th style="text-align:left">Người giữ</th><th style="text-align:left">Bộ phận</th><th class="num">Bill trễ</th><th class="num">Lâu nhất</th></tr></thead><tbody>`+(top.length?top.map(t=>`<tr class="rowclick" data-q="${esc(t.uid||t.name)}"><td style="padding:6px 4px;border-bottom:1px solid var(--line)">${esc(t.uid)} ${esc(t.name)}</td><td style="border-bottom:1px solid var(--line)">${esc(t.dep)}</td><td class="num" style="border-bottom:1px solid var(--line)"><b>${fmt(t.n)}</b></td><td class="num" style="border-bottom:1px solid var(--line)">${t.max} ngày</td></tr>`).join(""):`<tr><td class="mut" colspan="4">Không có bill trễ.</td></tr>`)+"</tbody>";
- drawAge();page=0;renderTable()}
+ drawMonth();drawAge();page=0;renderTable()}
 
 const BK=[["0–3",0,3],["4–7",4,7],["8–15",8,15],["16–30",16,30],["31–60",31,60],[">60",61,1e9]];
 const ageSvg=$("ageSvg");
@@ -197,19 +213,20 @@ function drawAge(){
 const ro=new ResizeObserver(drawAge);ro.observe(ageSvg);
 
 function filtered(){
- const q=$("q").value.trim().toLowerCase(),fd=$("fDep").value,fs=$("fSt").value,fl=$("fLate").value;
- return rows.filter(r=>(!fd||r.dep===fd)&&(!fs||r.status===fs)&&(fl===""||(fl==="1")===r.late)&&(!q||`${r.bill} ${r.uid} ${r.name} ${r.status} ${r.src}`.toLowerCase().includes(q))).sort((a,b)=>(b.days??-1)-(a.days??-1))}
+ const q=$("q").value.trim().toLowerCase(),fd=$("fDep").value,fs=$("fSt").value,fm=$("fMo").value,fl=$("fLate").value;
+ return rows.filter(r=>(!fd||r.dep===fd)&&(!fs||r.status===fs)&&(!fm||r.mo===fm)&&(fl===""||(fl==="1")===r.late)&&(!q||`${r.bill} ${r.uid} ${r.name} ${r.status} ${r.src}`.toLowerCase().includes(q))).sort((a,b)=>(b.days??-1)-(a.days??-1))}
 function renderTable(){
  const f=filtered(),pages=Math.max(1,Math.ceil(f.length/PAGE));page=Math.min(page,pages-1);
  $("cnt").textContent=`${fmt(f.length)} bill phù hợp`;
  $("dt").tBodies[0].innerHTML=f.slice(page*PAGE,(page+1)*PAGE).map(r=>`<tr><td><b>${esc(r.bill)}</b></td><td>${esc(r.src)}</td><td>${esc(r.status)}</td><td>${esc(r.uid)} ${esc(r.name)}</td><td>${esc(r.dep)}</td><td style="white-space:nowrap">${esc(show(r.recv))}</td><td class="num">${r.days??""}</td><td>${r.late?`<span class="tag late">Trễ ${r.days-LATE_N} ngày</span>`:'<span class="tag ok">Trong hạn</span>'}</td></tr>`).join("")||`<tr><td colspan="8" class="mut">Không có bill nào.</td></tr>`;
  $("pgi").textContent=`Trang ${page+1}/${pages}`;$("prev").disabled=page===0;$("next").disabled=page>=pages-1}
-["q","fDep","fSt","fLate"].forEach(id=>$(id).addEventListener("input",()=>{page=0;renderTable()}));
+["q","fDep","fSt","fMo","fLate"].forEach(id=>$(id).addEventListener("input",()=>{page=0;renderTable()}));
 $("prev").onclick=()=>{page--;renderTable()};$("next").onclick=()=>{page++;renderTable()};
 document.addEventListener("click",e=>{const t=e.target.closest(".rowclick");if(!t)return;
- if(t.dataset.dep){$("fDep").value=t.dataset.dep;$("fSt").value=t.dataset.st||"";$("q").value=""}else if(t.dataset.q){$("q").value=t.dataset.q}
- $("fLate").value="1";page=0;renderTable();$("dt").scrollIntoView({behavior:"smooth",block:"start"})});
-$("copyBtn").onclick=async()=>{const f=filtered();const tsv=["Mã bill\tNơi gửi\tTình trạng\tUser\tNgười đang giữ\tBộ phận\tThời gian nhận\tSố ngày\tCảnh báo",...f.map(r=>[r.bill,r.src,r.status,r.uid,r.name,r.dep,show(r.recv),r.days??"",r.late?"Trễ":"Trong hạn"].join("\t"))].join("\n");
+ if(t.dataset.any){$("fDep").value=t.dataset.dep||"";$("fSt").value=t.dataset.st||"";$("fMo").value=t.dataset.mo||"";$("q").value="";$("fLate").value=""}
+ else{if(t.dataset.dep){$("fDep").value=t.dataset.dep;$("fSt").value=t.dataset.st||"";$("fMo").value="";$("q").value=""}else if(t.dataset.q){$("q").value=t.dataset.q}
+ $("fLate").value="1"}page=0;renderTable();$("dt").scrollIntoView({behavior:"smooth",block:"start"})});
+$("copyBtn").onclick=async()=>{const f=filtered();const tsv=["Mã bill\tTháng nhận\tNơi gửi\tTình trạng\tUser\tNgười đang giữ\tBộ phận\tThời gian nhận\tSố ngày\tCảnh báo",...f.map(r=>[r.bill,moLabel(r.mo),r.src,r.status,r.uid,r.name,r.dep,show(r.recv),r.days??"",r.late?"Trễ":"Trong hạn"].join("\t"))].join("\n");
  try{await navigator.clipboard.writeText(tsv);$("copyBtn").textContent=`Đã copy ${fmt(f.length)} dòng`}catch(e){$("copyBtn").textContent="Trình duyệt chặn copy"}setTimeout(()=>$("copyBtn").textContent="Copy sang Excel",2500)};
 
 /* ---------- import ---------- */
